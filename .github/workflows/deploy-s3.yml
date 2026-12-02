@@ -39,10 +39,19 @@ jobs:
             --exclude "*.html" \
             --exclude "updates/*" \
             --exclude ".venv-pdf/*" \
+            --exclude "favicon.ico" \
             --exclude "images/banner.mp4" \
             --exclude "images/banner1.mp4" \
             --exclude "images/banner.webm" \
             --cache-control "public, max-age=31536000, immutable"
+
+      - name: Force-upload root favicon (short cache for PDF/tabs)
+        run: |
+          aws s3 cp favicon.ico s3://${{ env.S3_BUCKET_NAME }}/favicon.ico \
+            --region ${{ env.AWS_REGION }} \
+            --content-type "image/vnd.microsoft.icon" \
+            --cache-control "public, max-age=300, must-revalidate" \
+            --metadata-directive REPLACE
 
       - name: Sync HTML (no cache)
         run: |
@@ -56,3 +65,32 @@ jobs:
             --region ${{ env.AWS_REGION }} \
             --content-type "text/html; charset=utf-8" \
             --cache-control "public, max-age=0, must-revalidate"
+
+      - name: Purge Cloudflare brand URLs
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ZONE_ID" ]; then
+            echo "Cloudflare purge secrets not configured; skipping."
+            echo "Manually purge: /favicon.ico /images/logo.webp /images/favicon.svg /images/logo-light.webp"
+            exit 0
+          fi
+          curl -sS -X POST "https://api.cloudflare.com/client/v4/zones/${CLOUDFLARE_ZONE_ID}/purge_cache" \
+            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+            -H "Content-Type: application/json" \
+            --data '{"files":[
+              "https://brillianics.com/favicon.ico",
+              "https://brillianics.com/images/logo.webp",
+              "https://brillianics.com/images/logo-light.webp",
+              "https://brillianics.com/images/logo-header.webp",
+              "https://brillianics.com/images/favicon.svg",
+              "https://brillianics.com/images/favicon.png",
+              "https://brillianics.com/images/apple-touch-icon.png",
+              "https://brillianics.com/images/og-share.jpg",
+              "https://brillianics.com/images/og-image.jpg",
+              "https://brillianics.com/images/brand/logo.webp",
+              "https://brillianics.com/images/brand/favicon.svg",
+              "https://brillianics.com/images/brand/og-share.jpg"
+            ]}'
