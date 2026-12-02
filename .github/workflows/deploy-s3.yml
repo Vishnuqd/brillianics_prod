@@ -37,6 +37,8 @@ jobs:
             --exclude ".DS_Store" \
             --exclude "README.md" \
             --exclude "*.html" \
+            --exclude "updates/*" \
+            --exclude ".venv-pdf/*" \
             --exclude "images/banner.mp4" \
             --exclude "images/banner1.mp4" \
             --exclude "images/banner.webm" \
